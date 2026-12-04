@@ -17,3 +17,6 @@ Make sure you have Python 3.8+ installed.
    ```bash
    git clone httpsgithub.comshakir310phoneosint.git
    cd phoneosint
+   2, pip install -r requirements.txt
+   3, python app.py
+   
