@@ -1,1 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>OSINT Tool - Cyberpunk</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Phone<span>OSINT</span></h1>
+    <p class="sub">Advanced OSINT Dashboard</p>
+  </header>
 
+  <div class="warning">
+    <strong>⚠ Legal Warning:</strong> Authorized targets only. <br>
+    <span style="font-size: 11px; opacity: 0.8;">(Note: Free tools use public endpoints. Some platforms may block requests. Results are indicative, not absolute.)</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('phone', event)">Phone OSINT</button>
+    <button class="tab-btn" onclick="switchTab('email', event)">Email OSINT</button>
+  </div>
+
+  <div id="phone-card" class="card">
+    <label>Phone Number (E.164)</label>
+    <input id="phone-num" placeholder="+919XXXXXXXXX">
+    <label class="consent"><input type="checkbox" id="phone-consent"> Authorization confirmed</label>
+    <button id="phone-btn" onclick="scan('phone')">Scan Phone</button>
+  </div>
+
+  <div id="email-card" class="card" style="display:none;">
+    <label>Email Address</label>
+    <input id="email-addr" placeholder="target@example.com" value="shakirbhadarka34@gmail.com">
+    <label class="consent"><input type="checkbox" id="email-consent"> Authorization confirmed</label>
+    <button id="email-btn" onclick="scan('email')">Scan Email</button>
+  </div>
+
+  <div id="status" class="status"></div>
+  <div id="results" class="grid-container"></div>
+</div>
+
+<script>
+function switchTab(type, e) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  document.getElementById('phone-card').style.display = type === 'phone' ? 'block' : 'none';
+  document.getElementById('email-card').style.display = type === 'email' ? 'block' : 'none';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('status').innerHTML = '';
+}
+
+async function scan(type) {
+  const status = document.getElementById('status');
+  const results = document.getElementById('results');
+  results.innerHTML = '';
+  status.className = 'status';
+  status.innerHTML = '<span style="color:#00f3ff">Scanning... (30-120s)</span>';
+
+  let url = '', body = {};
+  if (type === 'phone') {
+    const num = document.getElementById('phone-num').value.trim();
+    const consent = document.getElementById('phone-consent').checked;
+    if (!num || !consent) { status.innerHTML = '<span class="err">Number & consent required.</span>'; return; }
+    url = '/scan-phone'; body = { number: num, consent };
+    document.getElementById('phone-btn').disabled = true;
+  } else {
+    const email = document.getElementById('email-addr').value.trim();
+    const consent = document.getElementById('email-consent').checked;
+    if (!email || !consent) { status.innerHTML = '<span class="err">Email & consent required.</span>'; return; }
+    url = '/scan-email'; body = { email: email, consent };
+    document.getElementById('email-btn').disabled = true;
+  }
+
+  try {
+    const res = await fetch(url, { 
+      method: "POST", 
+      headers: {"Content-Type": "application/json"}, 
+      body: JSON.stringify(body) 
+    });
+    
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP Error ${res.status}`);
+
+    if (data.results) {
+      status.innerHTML = `<span style="color:#00ff88">✅ ${data.results.length} platforms scanned.</span>`;
+      if (data.results.length === 0) {
+        results.innerHTML = '<div class="card" style="text-align:center; grid-column: 1/-1;">No data found.</div>';
+        return;
+      }
+      
+      let html = '';
+      data.results.forEach(r => {
+        let statusText = r.registered ? '<span class="status-reg">✔ Registered</span>' : '<span class="status-not">✘ Not Found</span>';
+        
+        let avatarHtml = r.avatar 
+            ? `<img src="${r.avatar}" class="avatar" onerror="this.outerHTML='<div class=\\'avatar-placeholder\\'>${r.platform.charAt(0)}</div>'">`
+            : `<div class="avatar-placeholder">${r.platform.charAt(0)}</div>`;
+        
+        let nameText = r.name ? `Name: ${r.name}` : 'No public name';
+
+        html += `
+        <div class="result-card">
+            ${avatarHtml}
+            <div class="info">
+                <h3>${r.platform}</h3>
+                <p>${nameText}</p>
+                ${statusText}
+                ${r.url ? `<a href="${r.url}" target="_blank">Open Platform ↗</a>` : ''}
+            </div>
+        </div>`;
+      });
+      
+      results.innerHTML = html;
+    }
+
+  } catch (e) {
+    status.className = 'status err';
+    status.innerHTML = `❌ Error: ${e.message}`;
+  } finally {
+    if(type === 'phone') document.getElementById('phone-btn').disabled = false;
+    else document.getElementById('email-btn').disabled = false;
+  }
+}
+</script>
+</body>
+</html>
